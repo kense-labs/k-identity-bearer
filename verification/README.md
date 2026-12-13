@@ -1,19 +1,19 @@
 # 有限域契约验证
 
-- 实现提交 `6e117ce18128e0edc4747ae859adc1b731508a1d`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
-- [端到端程序](../tests/e2e.k) 通过。验证范围为按 RFC 6750 解析单个 Authorization 值，要求调用方提供全部未合并的字段，令牌上限 16384 字节。提取成功不授予身份。可另用本地可信 SHA-256 指纹表检查唯一主体、有效区间和撤销。仅适用于高熵令牌，未提供 TLS、JWT 验签、远程内省或恒定时间保证。
-- [独立判据及枚举](model.k) 生成 256 个观察值，期望为真的有 4 个，为假的有 252 个。
-- 输入边界为八个头值、四个时间点、四类授权表和两种头数量，检查失败保留与未知主体拒绝。TCP 本地模拟另测生效、到期、撤销与恢复。未穷举所有 HTTP 解析器行为或实时撤销传播。
-- 契约文件 SHA-256 为 `272878244c1a4a6e0f34c0bb2bec478c67cd72b272d12eb38ed9cd41afcd6a03`。
+- 实现提交 `f62b5489ed3b92492c3c3236bd4a49119b031fba`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
+- [端到端程序](../tests/e2e.k) 通过。验证范围为按 RFC 6750 解析单个 Authorization 值，要求调用方提供全部未合并的字段，令牌上限 16384 字节。提取成功不授予身份。可另用本地可信 SHA-256 指纹表检查唯一主体、有效区间和撤销。新增 Kubernetes cluster-bootstrap 令牌（[a-z0-9]{6}.[a-z0-9]{16}）解析、无偏随机生成、Secret 命名、system:bootstrappers: 附加组前缀强制及带用途与有效期的鉴权。仅适用于高熵令牌，未提供 TLS、JWT 验签、远程内省或编译器恒定时间保证。
+- [独立判据及枚举](model.k) 生成 448 个观察值，期望为真的有 32 个，为假的有 416 个。
+- 输入边界为保留原 256 项 Bearer 头、有效区间、授权表与头数量组合；新增 64 项 Bootstrap Token 解析与命名组合、64 项附加组前缀与防越权组合及 64 项 Bootstrap 鉴权状态组合，共 448 项。真实 kube-apiserver 引导令牌联测另行记录。
+- 契约文件 SHA-256 为 `bc3f255a5875e1e2ed8a806cb0de8057a07c46e33c8d83c4d07192e16fde3b66`。
 
 ## 结果
 
 ```text
-states: 511 generated, 256 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=255 Evaluate=255
+states: 895 generated, 448 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=447 Evaluate=447
 VERDICT: PASS
-states: 513 generated, 257 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=256 Evaluate=256
+states: 897 generated, 449 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=448 Evaluate=448
 VERDICT: PASS
 ```
 
@@ -21,7 +21,7 @@ TLC 穷举前 N−1 和全部 N 个观察值。每个编号由 K 测试程序的
 
 ## 反例
 
-在临时副本把 `now >= g.expires` 改为 `now > g.expires` 后，第 24 号观察值出现反例。预期 0，实际 1，后置条件 0。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
+在临时副本把 `if !starts_with(group, "system:bootstrappers:")` 改为 `if !starts_with(group, "system:")` 后，第 368 号观察值出现反例。预期 0，实际 1，后置条件 1。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
 
 ## 复核
 
