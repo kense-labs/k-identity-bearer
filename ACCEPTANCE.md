@@ -9,3 +9,7 @@
 | 03 | 在独立上下文中重放 01，交错执行一次失败路径 | 两份输入互不污染，成功样本仍符合 01，未遗留资源 |
 
 验收依据为「在本地模拟身份服务上验证有效、到期和撤销状态」。需保存实际输入、预期结果和可重复的运行命令。仅提交文档不能视为验收通过。
+
+## Bootstrap Token
+
+验证 `[a-z0-9]{6}.[a-z0-9]{16}` 解析、无偏随机生成、`system:bootstrappers:` 组前缀强制（拒绝 `system:masters`）、`usage-bootstrap-authentication` 与到期时间判定，并在真实 `kube-apiserver --enable-bootstrap-token-auth` 联测中复核，见主仓库 `ecosystem/checks/bootstrap-token`。
