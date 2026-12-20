@@ -1,0 +1,63 @@
+# k-identity-bearer
+
+[English](README.md) | 简体中文
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![K >= 0.8.5](https://img.shields.io/badge/K-%3E%3D0.8.5-0f766e.svg)](https://github.com/kense-labs/klang) [![版本](https://img.shields.io/badge/version-v0.2.1-1d4ed8.svg)](CHANGELOG.md) [![端到端覆盖率](https://img.shields.io/badge/E2E%20Coverage-100.00%25-16a34a.svg)](tests/e2e.k) [![形式化验证](https://img.shields.io/badge/TLC%201.7.4-PASS%20x2-16a34a.svg)](verification/README.md)
+
+**K0486** · K 语言 **访问令牌提取** 纯 K 库（所属领域：网络服务 / 身份与授权），隶属 [Kense K 语言生态目录](https://github.com/kense-labs/kense/tree/main/ecosystem)。
+
+## 功能简介
+
+按 RFC 6750 解析单个 Authorization 值，要求调用方提供全部未合并的字段，令牌上限 16384 字节。提取成功不授予身份。可另用本地可信 SHA-256 指纹表检查唯一主体、有效区间和撤销。新增 Kubernetes cluster-bootstrap 令牌（[a-z0-9]{6}.[a-z0-9]{16}）解析、无偏随机生成、Secret 命名、system:bootstrappers: 附加组前缀强制及带用途与有效期的鉴权。仅适用于高熵令牌，未提供 TLS、JWT 验签、远程内省或编译器恒定时间保证。
+
+## 架构设计
+
+- **公开门面**：[`identity_bearer.k`](identity_bearer.k)（`namespace identity_bearer;`）对外提供稳定的领域类型、错误诊断与核心 API。
+- **隔离内部层**：[`internal/`](internal/)（`bearer_sha.k`）采用包级唯一命名空间封装核心算法与不变量，确保多包联合导入零命名冲突。
+- **纯 K 零原生依赖**：100% 纯 K（`>=0.8.5`）实现，零 FFI / 零外部非 K 源码，支持 `k.kcl` + `k.lock` 离线确定性锁定。
+
+## 安装与使用
+
+通过最新版 K 语言包管理器（`k >= 0.8.5`）按 SemVer 语义化版本范围安装：
+
+```sh
+k add kense-labs/k-identity-bearer --version "^0.2.1"
+k lock
+k audit
+```
+
+在 K 源码中直接导入根模块使用：
+
+```k
+import identity_bearer;
+```
+
+完整的可运行端到端调用示例（含正常流程、错误诊断与隔离重放）请参见 [`tests/e2e.k`](tests/e2e.k)。
+
+## 测试覆盖率与形式化验证
+
+| 质量门禁 | 状态 | 证据文件 |
+| --- | --- | --- |
+| 纯 K 纯净度 | **PASS**（零 FFI、零外部非 K 代码） | [`identity_bearer.k`](identity_bearer.k) |
+| 端到端测试 | **PASS**（`clang --coverage` + `llvm-cov` 实测 `.k` 源码行覆盖率 **100.00%**） | [`tests/e2e.k`](tests/e2e.k) |
+| 形式化验证 | **PASS x2**（448 项有限域观察值，TLC 1.7.4 `Prefix`/`Full` 双规模通过、`able-to-fail` 与 `escape-hatches: 0`） | [`verification/README.md`](verification/README.md) |
+| 源码变异测试 | **KILLED**（单点语义变异被独立判据捕获并记录反例） | [`verification/contract.json`](verification/contract.json) |
+| 包管理与演进 | **PASS**（`k lock`、`k audit`、`k build`、`k publish --dry-run` 与消费方安装全通过） | [`k.kcl`](k.kcl) · [`CHANGELOG.md`](CHANGELOG.md) |
+
+在仓库根目录执行一键本地验证：
+
+```sh
+k task ci
+```
+
+形式化验证域：保留原 256 项 Bearer 头、有效区间、授权表与头数量组合；新增 64 项 Bootstrap Token 解析与命名组合、64 项附加组前缀与防越权组合及 64 项 Bootstrap 鉴权状态组合，共 448 项。真实 kube-apiserver 引导令牌联测另行记录。
+
+## 版本演进与文档
+
+本仓库严格遵循 [SemVer 2.0.0](https://semver.org/) 与 [K 生态版本演进规范](https://github.com/kense-labs/kense/blob/main/ecosystem/VERSIONING.md)。
+
+- [变更日志](CHANGELOG.md) · [设计文档](DESIGN.md) · [接口契约](API.md) · [验收标准](ACCEPTANCE.md)
+
+## 开源协议
+
+本项目采用 [MIT 协议](LICENSE) 开源。
