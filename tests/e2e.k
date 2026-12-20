@@ -32,5 +32,7 @@ fn main() {
     assert(user[..] == str("system:bootstrap:", gen_id)[..] && groups[..] == "system:bootstrappers,system:bootstrappers:k3s:default-node-token");
     assert(identity_bearer::bootstrap_authenticate(h_arr, gen_id, gen_sec, true, 1000, 1000, "", user, groups) == 4);
     assert(identity_bearer::bootstrap_authenticate(h_arr, gen_id, gen_sec, false, 0, 100, "", user, groups) == 5);
+    var long_tok = str(""); for i in 120 { long_tok.push(97); }
+    let fp = identity_bearer::fingerprint(long_tok); assert(fp.len == 32);
     print("E2E OK");
 }
