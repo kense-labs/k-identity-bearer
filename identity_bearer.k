@@ -3,7 +3,7 @@ import std;
 import os;
 import .internal.bearer_sha;
 struct Grant { digest: u8[32] = [0; 32], subject: u8[..253] = "", from_time: i64 = 0, expires: i64 = 0, revoked: bool = false, }
-fn bearer_diagnostic(rc: i64) -> const u8[:] {
+inline fn bearer_diagnostic(rc: i64) -> const u8[:] {
     if rc == 0 { return "ok"; } if rc == 1 { return "missing or duplicate authorization"; } if rc == 2 { return "invalid bearer syntax"; } if rc == 3 { return "unknown or ambiguous subject"; } if rc == 4 { return "outside validity interval"; } return "revoked";
 }
 fn parse_token(value: const u8[:], out: u8[>..]&) -> i64 {
@@ -15,11 +15,11 @@ fn parse_token(value: const u8[:], out: u8[>..]&) -> i64 {
     let copy = str(token); out.clear(); out.append(copy); return 0;
 }
 // Input is the complete set of Authorization field values, before header folding.
-fn extract(values: const u8[:][:], out: u8[>..]&) -> i64 {
+inline fn extract(values: const u8[:][:], out: u8[>..]&) -> i64 {
     if values.len != 1 { return 1; } return parse_token(values[0], out);
 }
-fn fingerprint(token: const u8[:]) -> u8[32] { return bearer_sha::sha256(token); }
-fn authorize(values: const u8[:][:], grants: const Grant[:], now: i64, subject: u8[>..]&) -> i64 {
+inline fn fingerprint(token: const u8[:]) -> u8[32] { return bearer_sha::sha256(token); }
+inline fn authorize(values: const u8[:][:], grants: const Grant[:], now: i64, subject: u8[>..]&) -> i64 {
     var token = str(""); let rc = extract(values, token); if rc != 0 { return rc; }
     let hash = fingerprint(token); var hit = -1;
     for i in grants.len { var diff: u8 = 0; for j in 32 { diff |= hash[j] ^ grants[i].digest[j]; }
@@ -31,20 +31,20 @@ fn authorize(values: const u8[:][:], grants: const Grant[:], now: i64, subject: 
 
 // --- Kubernetes cluster-bootstrap token rules (k8s.io/cluster-bootstrap) ---
 
-fn bootstrap_lower_alnum(c: u8) -> bool {
+inline fn bootstrap_lower_alnum(c: u8) -> bool {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 }
-fn bootstrap_id_valid(id: const u8[:]) -> bool {
+inline fn bootstrap_id_valid(id: const u8[:]) -> bool {
     if id.len != 6 { return false; }
     for c in id { if !bootstrap_lower_alnum(c) { return false; } }
     return true;
 }
-fn bootstrap_secret_valid(sec: const u8[:]) -> bool {
+inline fn bootstrap_secret_valid(sec: const u8[:]) -> bool {
     if sec.len != 16 { return false; }
     for c in sec { if !bootstrap_lower_alnum(c) { return false; } }
     return true;
 }
-fn bootstrap_token_parse(raw: const u8[:], id_out: u8[..6]&, sec_out: u8[..16]&) -> bool {
+inline fn bootstrap_token_parse(raw: const u8[:], id_out: u8[..6]&, sec_out: u8[..16]&) -> bool {
     if raw.len != 23 || raw[6] != '.' { return false; }
     let id = raw[..6];
     let sec = raw[7..];
@@ -53,7 +53,7 @@ fn bootstrap_token_parse(raw: const u8[:], id_out: u8[..6]&, sec_out: u8[..16]&)
     sec_out = sec;
     return true;
 }
-fn bootstrap_secret_name(id: const u8[:], out: u8[>..]&) -> bool {
+inline fn bootstrap_secret_name(id: const u8[:], out: u8[>..]&) -> bool {
     if !bootstrap_id_valid(id) { return false; }
     out.clear();
     out.append("bootstrap-token-");
@@ -85,7 +85,7 @@ fn bootstrap_token_generate(id_out: u8[..6]&, sec_out: u8[..16]&, full_out: u8[>
     full_out.append(raw[6..22]);
     return true;
 }
-fn bootstrap_group_valid(group: const u8[:]) -> bool {
+inline fn bootstrap_group_valid(group: const u8[:]) -> bool {
     if group.len <= 21 || group.len > 128 { return false; }
     if !starts_with(group, "system:bootstrappers:") { return false; }
     let tail = group[21..];
@@ -110,12 +110,12 @@ fn bootstrap_groups_valid(csv: const u8[:]) -> bool {
     }
     return count > 0;
 }
-fn bootstrap_usage_valid(usage: const u8[:]) -> bool {
+inline fn bootstrap_usage_valid(usage: const u8[:]) -> bool {
     if usage.len == 0 || usage.len > 63 { return false; }
     for c in usage { if !bootstrap_lower_alnum(c) && c != '-' { return false; } }
     return true;
 }
-fn bootstrap_authenticate(
+inline fn bootstrap_authenticate(
     values:          const u8[:][:],
     expected_id:     const u8[:],
     expected_secret: const u8[:],
